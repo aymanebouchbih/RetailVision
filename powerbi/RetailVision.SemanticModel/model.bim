@@ -1,0 +1,432 @@
+{
+  "compatibilityLevel": 1550,
+  "model": {
+    "culture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "tables": [
+      {
+        "name": "fact_sales",
+        "columns": [
+          {
+            "name": "line_id",
+            "sourceColumn": "line_id",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "invoice",
+            "sourceColumn": "invoice",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "sku",
+            "sourceColumn": "sku",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "customer",
+            "sourceColumn": "customer",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "country_id",
+            "sourceColumn": "country_id",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "day",
+            "sourceColumn": "day",
+            "dataType": "dateTime",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "hour",
+            "sourceColumn": "hour",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "qty",
+            "sourceColumn": "qty",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "price",
+            "sourceColumn": "price",
+            "dataType": "double",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "kind",
+            "sourceColumn": "kind",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "sku_key",
+            "sourceColumn": "sku_key",
+            "dataType": "string",
+            "isHidden": true
+          }
+        ],
+        "partitions": [
+          {
+            "name": "fact_sales",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(\"C:\\RetailVision\\data\\export\\fact_sales.csv\"),[Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Headers, {{\"line_id\", Int64.Type}, {\"invoice\", type text}, {\"sku\", type text}, {\"customer\", Int64.Type}, {\"country_id\", Int64.Type}, {\"day\", type date}, {\"hour\", Int64.Type}, {\"qty\", Int64.Type}, {\"price\", type number}, {\"kind\", type text}}, \"en-US\")",
+                ",",
+                "    Keyed = Table.AddColumn(Typed, \"sku_key\", each Binary.ToText(Text.ToBinary([sku]),BinaryEncoding.Hex), type text)",
+                "in Keyed"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Net Revenue",
+            "expression": "SUMX(fact_sales, fact_sales[price] * fact_sales[qty])",
+            "description": "Signed sales including all valued adjustments.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Gross Sales",
+            "expression": "CALCULATE([Net Revenue], fact_sales[qty] > 0)",
+            "description": "Positive invoice lines.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Credits",
+            "expression": "[Gross Sales] - [Net Revenue]",
+            "description": "Absolute value of negative lines.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Credit Rate",
+            "expression": "DIVIDE([Credits], [Gross Sales])",
+            "description": "Credits as a share of gross.",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Orders",
+            "expression": "CALCULATE(DISTINCTCOUNT(fact_sales[invoice]), fact_sales[qty] > 0)",
+            "description": "Positive invoices.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Customers",
+            "expression": "CALCULATE(DISTINCTCOUNTNOBLANK(fact_sales[customer]), fact_sales[qty] > 0)",
+            "description": "Identified buyers.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Units Sold",
+            "expression": "CALCULATE(SUM(fact_sales[qty]),fact_sales[qty]>0)",
+            "description": "Positive quantity.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Units Reversed",
+            "expression": "-CALCULATE(SUM(fact_sales[qty]),fact_sales[qty]<0)",
+            "description": "Absolute credited quantity.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Average Basket",
+            "expression": "DIVIDE([Gross Sales],[Orders])",
+            "description": "Before credits.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Units per Order",
+            "expression": "DIVIDE([Units Sold],[Orders])",
+            "description": "Gross volume per invoice.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Product Count",
+            "expression": "DISTINCTCOUNT(fact_sales[sku])",
+            "description": "Active SKUs including services.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Markets",
+            "expression": "DISTINCTCOUNT(fact_sales[country_id])",
+            "description": "Markets with activity.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Lines",
+            "expression": "COUNTROWS(fact_sales)",
+            "description": "Accepted lines.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Anonymous Sales",
+            "expression": "CALCULATE([Gross Sales],ISBLANK(fact_sales[customer]))",
+            "description": "No customer ID.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Anonymous Share",
+            "expression": "DIVIDE([Anonymous Sales],[Gross Sales])",
+            "description": "Anonymous sales weight.",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Cancellations",
+            "expression": "CALCULATE(DISTINCTCOUNT(fact_sales[invoice]),fact_sales[kind]=\"cancellation\")",
+            "description": "Distinct C invoices.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Cancelled Value",
+            "expression": "CALCULATE([Credits],fact_sales[kind]=\"cancellation\")",
+            "description": "Credits on C invoices.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Average Price",
+            "expression": "DIVIDE([Gross Sales],[Units Sold])",
+            "description": "Volume weighted unit price.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Repeat Buyers",
+            "expression": "COUNTROWS(FILTER(VALUES(dim_customer[customer]),NOT ISBLANK(dim_customer[customer]) && [Orders]>1))",
+            "description": "At least two orders.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Repeat Rate",
+            "expression": "DIVIDE([Repeat Buyers],[Customers])",
+            "description": "Within current filters.",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Trading Days",
+            "expression": "DISTINCTCOUNT(fact_sales[day])",
+            "description": "Observed activity dates.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Sales per Day",
+            "expression": "DIVIDE([Net Revenue],[Trading Days])",
+            "description": "Active days only.",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "Market Share",
+            "expression": "DIVIDE([Gross Sales],CALCULATE([Gross Sales],REMOVEFILTERS(dim_country)))",
+            "description": "Gross weight across markets.",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Product Share",
+            "expression": "DIVIDE([Gross Sales],CALCULATE([Gross Sales],REMOVEFILTERS(dim_product)))",
+            "description": "Gross weight across items.",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Running Revenue",
+            "expression": "CALCULATE([Net Revenue],FILTER(ALLSELECTED(dim_date[day]),dim_date[day]<=MAX(dim_date[day])))",
+            "description": "Cumulative within selected dates.",
+            "formatString": "#,0.00"
+          }
+        ]
+      },
+      {
+        "name": "dim_date",
+        "columns": [
+          {
+            "name": "day",
+            "sourceColumn": "day",
+            "dataType": "dateTime",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "month",
+            "sourceColumn": "month",
+            "dataType": "dateTime",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "weekday",
+            "sourceColumn": "weekday",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "year",
+            "sourceColumn": "year",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_date",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(\"C:\\RetailVision\\data\\export\\dim_date.csv\"),[Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Headers, {{\"day\", type date}, {\"month\", type date}, {\"weekday\", Int64.Type}, {\"year\", Int64.Type}}, \"en-US\")",
+                "in Typed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_customer",
+        "columns": [
+          {
+            "name": "customer",
+            "sourceColumn": "customer",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "first_order",
+            "sourceColumn": "first_order",
+            "dataType": "dateTime",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_customer",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(\"C:\\RetailVision\\data\\export\\dim_customer.csv\"),[Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Headers, {{\"customer\", Int64.Type}, {\"first_order\", type date}}, \"en-US\")",
+                "in Typed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_product",
+        "columns": [
+          {
+            "name": "sku",
+            "sourceColumn": "sku",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "product",
+            "sourceColumn": "product",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "sku_key",
+            "sourceColumn": "sku_key",
+            "dataType": "string",
+            "isHidden": true
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_product",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(\"C:\\RetailVision\\data\\export\\dim_product.csv\"),[Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Headers, {{\"sku\", type text}, {\"product\", type text}}, \"en-US\")",
+                ",",
+                "    Keyed = Table.AddColumn(Typed, \"sku_key\", each Binary.ToText(Text.ToBinary([sku]),BinaryEncoding.Hex), type text)",
+                "in Keyed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_country",
+        "columns": [
+          {
+            "name": "country_id",
+            "sourceColumn": "country_id",
+            "dataType": "int64",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "country",
+            "sourceColumn": "country",
+            "dataType": "string",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_country",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(\"C:\\RetailVision\\data\\export\\dim_country.csv\"),[Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Headers, {{\"country_id\", Int64.Type}, {\"country\", type text}}, \"en-US\")",
+                "in Typed"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "569a3a06-3a74-4b2e-9812-91deaac652e0",
+        "fromTable": "fact_sales",
+        "fromColumn": "day",
+        "toTable": "dim_date",
+        "toColumn": "day"
+      },
+      {
+        "name": "ae6d0d46-e857-4e78-8faf-492c4aab0c9f",
+        "fromTable": "fact_sales",
+        "fromColumn": "customer",
+        "toTable": "dim_customer",
+        "toColumn": "customer"
+      },
+      {
+        "name": "c9dcae1d-5997-4544-8010-27c735f3e132",
+        "fromTable": "fact_sales",
+        "fromColumn": "sku_key",
+        "toTable": "dim_product",
+        "toColumn": "sku_key"
+      },
+      {
+        "name": "5f69ab34-505c-48a9-9403-f55575f97834",
+        "fromTable": "fact_sales",
+        "fromColumn": "country_id",
+        "toTable": "dim_country",
+        "toColumn": "country_id"
+      }
+    ]
+  }
+}

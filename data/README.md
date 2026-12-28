@@ -1,0 +1,1 @@
+Local inputs stay outside Git. Place the UCI ZIP at raw/retail.zip or the unmodified workbook at raw/Online Retail.xlsx. The workbook takes precedence. Run python -m etl.publish for export/*.csv and analysis.json.

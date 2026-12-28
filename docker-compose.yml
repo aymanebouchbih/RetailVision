@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: retail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python setup_env.py or set POSTGRES_PASSWORD}
+      POSTGRES_DB: retail
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: [warehouse:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U retail"]
+      interval: 3s
+      retries: 30
+  etl:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: &connection
+      DATABASE_URL: postgresql+psycopg://retail:${POSTGRES_PASSWORD:?Run python setup_env.py or set POSTGRES_PASSWORD}@db:5432/retail
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python","-m","etl.run"]
+    volumes: ["./data:/app/data", "./reports:/app/reports"]
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: *connection
+    depends_on:
+      etl:
+        condition: service_completed_successfully
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/meta')"]
+      interval: 5s
+      retries: 30
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  warehouse:
+

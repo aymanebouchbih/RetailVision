@@ -1,0 +1,52 @@
+DEFINE
+  // Signed sales including all valued adjustments.
+  MEASURE fact_sales[Net Revenue] = SUMX(fact_sales, fact_sales[price] * fact_sales[qty])
+  // Positive invoice lines.
+  MEASURE fact_sales[Gross Sales] = CALCULATE([Net Revenue], fact_sales[qty] > 0)
+  // Absolute value of negative lines.
+  MEASURE fact_sales[Credits] = [Gross Sales] - [Net Revenue]
+  // Credits as a share of gross.
+  MEASURE fact_sales[Credit Rate] = DIVIDE([Credits], [Gross Sales])
+  // Positive invoices.
+  MEASURE fact_sales[Orders] = CALCULATE(DISTINCTCOUNT(fact_sales[invoice]), fact_sales[qty] > 0)
+  // Identified buyers.
+  MEASURE fact_sales[Customers] = CALCULATE(DISTINCTCOUNTNOBLANK(fact_sales[customer]), fact_sales[qty] > 0)
+  // Positive quantity.
+  MEASURE fact_sales[Units Sold] = CALCULATE(SUM(fact_sales[qty]),fact_sales[qty]>0)
+  // Absolute credited quantity.
+  MEASURE fact_sales[Units Reversed] = -CALCULATE(SUM(fact_sales[qty]),fact_sales[qty]<0)
+  // Before credits.
+  MEASURE fact_sales[Average Basket] = DIVIDE([Gross Sales],[Orders])
+  // Gross volume per invoice.
+  MEASURE fact_sales[Units per Order] = DIVIDE([Units Sold],[Orders])
+  // Active SKUs including services.
+  MEASURE fact_sales[Product Count] = DISTINCTCOUNT(fact_sales[sku])
+  // Markets with activity.
+  MEASURE fact_sales[Markets] = DISTINCTCOUNT(fact_sales[country_id])
+  // Accepted lines.
+  MEASURE fact_sales[Lines] = COUNTROWS(fact_sales)
+  // No customer ID.
+  MEASURE fact_sales[Anonymous Sales] = CALCULATE([Gross Sales],ISBLANK(fact_sales[customer]))
+  // Anonymous sales weight.
+  MEASURE fact_sales[Anonymous Share] = DIVIDE([Anonymous Sales],[Gross Sales])
+  // Distinct C invoices.
+  MEASURE fact_sales[Cancellations] = CALCULATE(DISTINCTCOUNT(fact_sales[invoice]),fact_sales[kind]="cancellation")
+  // Credits on C invoices.
+  MEASURE fact_sales[Cancelled Value] = CALCULATE([Credits],fact_sales[kind]="cancellation")
+  // Volume weighted unit price.
+  MEASURE fact_sales[Average Price] = DIVIDE([Gross Sales],[Units Sold])
+  // At least two orders.
+  MEASURE fact_sales[Repeat Buyers] = COUNTROWS(FILTER(VALUES(dim_customer[customer]),NOT ISBLANK(dim_customer[customer]) && [Orders]>1))
+  // Within current filters.
+  MEASURE fact_sales[Repeat Rate] = DIVIDE([Repeat Buyers],[Customers])
+  // Observed activity dates.
+  MEASURE fact_sales[Trading Days] = DISTINCTCOUNT(fact_sales[day])
+  // Active days only.
+  MEASURE fact_sales[Sales per Day] = DIVIDE([Net Revenue],[Trading Days])
+  // Gross weight across markets.
+  MEASURE fact_sales[Market Share] = DIVIDE([Gross Sales],CALCULATE([Gross Sales],REMOVEFILTERS(dim_country)))
+  // Gross weight across items.
+  MEASURE fact_sales[Product Share] = DIVIDE([Gross Sales],CALCULATE([Gross Sales],REMOVEFILTERS(dim_product)))
+  // Cumulative within selected dates.
+  MEASURE fact_sales[Running Revenue] = CALCULATE([Net Revenue],FILTER(ALLSELECTED(dim_date[day]),dim_date[day]<=MAX(dim_date[day])))
+EVALUATE ROW("Revenue", [Net Revenue])

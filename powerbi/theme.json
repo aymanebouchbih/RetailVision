@@ -1,0 +1,13 @@
+{
+  "name": "RetailVision",
+  "dataColors": [
+    "#6366F1",
+    "#10B981",
+    "#8B5CF6",
+    "#38BDF8",
+    "#EF4444"
+  ],
+  "background": "#111827",
+  "foreground": "#F1F5F9",
+  "tableAccent": "#6366F1"
+}

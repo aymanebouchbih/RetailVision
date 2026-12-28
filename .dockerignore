@@ -1,0 +1,6 @@
+*
+!backend
+!sql
+!etl
+!requirements.txt
+**/__pycache__
